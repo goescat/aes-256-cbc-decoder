@@ -1,41 +1,133 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+
 <head>
-  <meta charset="UTF-8">
   <title>AES-256-CBC 解密工具</title>
   <style>
-    body { font-family: Arial, sans-serif; background: #0f172a; color: #e5e7eb; padding: 20px; }
-    .container { max-width: 800px; margin: auto; background: #1e293b; padding: 20px; border-radius: 12px; }
-    h1 { text-align: center; color: #22d3ee; }
-    label { display: block; margin-top: 10px; font-weight: bold; }
-    textarea, input { width: 100%; padding: 8px; margin-top: 4px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: #e5e7eb; }
-    button { margin-top: 15px; padding: 10px 16px; border: none; border-radius: 8px; background: #22d3ee; color: #0f172a; font-weight: bold; cursor: pointer; }
-    button:hover { background: #06b6d4; }
-    pre { background: #0f172a; padding: 12px; border-radius: 8px; white-space: pre-wrap; word-break: break-all; margin-top: 10px; }
-    .error { color: #ef4444; margin-top: 10px; }
+    body {
+      font-family: Arial, sans-serif;
+      background: #0f172a;
+      color: #e5e7eb;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 800px;
+      margin: auto;
+      background: #1e293b;
+      padding: 20px;
+      border-radius: 12px;
+    }
+
+    h1 {
+      text-align: center;
+      color: #22d3ee;
+    }
+
+    label {
+      display: block;
+      margin-top: 10px;
+      font-weight: bold;
+    }
+
+    textarea,
+    input {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #e5e7eb;
+    }
+
+    button {
+      margin-top: 15px;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      background: #22d3ee;
+      color: #0f172a;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #06b6d4;
+    }
+
+    pre {
+      background: #0f172a;
+      padding: 12px;
+      border-radius: 8px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      margin-top: 10px;
+    }
+
+    .error {
+      color: #ef4444;
+      margin-top: 10px;
+    }
   </style>
 </head>
+
 <body>
   <div class="container">
     <h1>AES-256-CBC 解密工具</h1>
 
     <label for="key">DATA_ENCRYPTION_KEY (Base64 / Hex)</label>
-    <textarea id="key" placeholder="輸入 Key"></textarea>
+    <input id="key" placeholder="輸入 Key" type="password"></textarea>
 
     <label for="iv">DATA_ENCRYPTION_IV (Base64 / Hex)</label>
-    <textarea id="iv" placeholder="輸入 IV"></textarea>
+    <input id="iv" placeholder="輸入 IV" type="password"></textarea>
 
-    <label for="cipher">加密過的值 (Ciphertext - Base64 / Hex)</label>
-    <textarea id="cipher" placeholder="輸入 Ciphertext"></textarea>
+    <button id="storeToLocal" onclick="storeKeyAndIv();">儲存到 LocalStorage</button>
+
+    <label for="cipher">密文解密 (Ciphertext - Base64 / Hex)</label>
+    <textarea id="cipher" placeholder="輸入密文"></textarea>
 
     <button id="decryptBtn">解密</button>
 
     <h3>解密結果</h3>
     <pre id="result"></pre>
     <div id="error" class="error"></div>
+
+    <label for="cipher">明文加密</label>
+    <textarea id="plain" placeholder="輸入明文"></textarea>
+
+    <button id="encryptBtn">加密</button>
+
+    <h3>加密結果</h3>
+    <pre id="result_hex"></pre>
+    <pre id="result_base64"></pre>
+    <div id="error_encrypt" class="error"></div>
+
   </div>
 
   <script>
+
+    function storeKeyAndIv() {
+      storeToLocalStorage('en_key', document.getElementById('key').value);
+      storeToLocalStorage('en_iv', document.getElementById('iv').value);
+    }
+
+    function storeToLocalStorage(key, value) {
+      localStorage.setItem(key, value);
+    }
+
+    function getFromLocalStorage(key) {
+      return localStorage.getItem(key);
+    }
+
+    function bytesToBase64(bytes) {
+      let bin = '';
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin).replace(/\=+$/, ''); // 去除尾端 '='
+    }
+    function bytesToHex(bytes) {
+      return Array.from(bytes).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
     function base64ToBytes(b64) {
       b64 = b64.replace(/-/g, '+').replace(/_/g, '/');
       const pad = b64.length % 4; if (pad) b64 += '='.repeat(4 - pad);
@@ -48,7 +140,7 @@
     function hexToBytes(hex) {
       hex = hex.replace(/^0x/, '').replace(/\s+/g, '');
       const arr = new Uint8Array(hex.length / 2);
-      for (let i = 0; i < arr.length; i++) arr[i] = parseInt(hex.substr(i*2, 2), 16);
+      for (let i = 0; i < arr.length; i++) arr[i] = parseInt(hex.substr(i * 2, 2), 16);
       return arr;
     }
 
@@ -65,9 +157,51 @@
       return data.slice(0, data.length - pad);
     }
 
+    const keyInput = getFromLocalStorage('en_key') || document.getElementById('key').value;
+    const ivInput = getFromLocalStorage('en_iv') || document.getElementById('iv').value;
+
+    if (keyInput && ivInput) {
+      document.getElementById('key').value = keyInput;
+      document.getElementById('iv').value = ivInput;
+    }
+
+    // 加密
+    document.getElementById('encryptBtn').addEventListener('click', async () => {
+
+      const plainInput = document.getElementById('plain').value;
+      const resultElHex = document.getElementById('result_hex');
+      const resultElBase64 = document.getElementById('result_base64');
+      const errorEl = document.getElementById('error_encrypt');
+      resultElHex.textContent = '';
+      resultElBase64.textContent = '';
+      errorEl.textContent = '';
+
+      try {
+        const keyBytes = parseInput(document.getElementById('key').value);
+        const ivBytes = parseInput(document.getElementById('iv').value);
+        const plainStr = document.getElementById('plain').value ?? '';
+
+        if (keyBytes.length !== 32) throw new Error('Key 必須是 32 bytes (目前: ' + keyBytes.length + ')');
+        if (ivBytes.length !== 16) throw new Error('IV 必須是 16 bytes (目前: ' + ivBytes.length + ')');
+
+        const key = await crypto.subtle.importKey('raw', keyBytes, { name: 'AES-CBC' }, false, ['encrypt']);
+        const plainBytes = new TextEncoder().encode(plainStr);
+
+        if (plainBytes.length === 0) throw new Error('明文為空');
+
+        const cipherBuf = await crypto.subtle.encrypt({ name: 'AES-CBC', iv: ivBytes }, key, plainBytes);
+        const cipherBytes = new Uint8Array(cipherBuf);
+
+        resultElBase64.textContent = bytesToBase64(cipherBytes);
+        resultElHex.textContent = bytesToHex(cipherBytes);
+      } catch (e) {
+        errorEl.textContent = '錯誤: ' + e.message;
+        console.error(e);
+      }
+    });
+
     document.getElementById('decryptBtn').addEventListener('click', async () => {
-      const keyInput = document.getElementById('key').value;
-      const ivInput = document.getElementById('iv').value;
+
       const cipherInput = document.getElementById('cipher').value;
       const resultEl = document.getElementById('result');
       const errorEl = document.getElementById('error');
@@ -106,4 +240,5 @@
     });
   </script>
 </body>
+
 </html>
